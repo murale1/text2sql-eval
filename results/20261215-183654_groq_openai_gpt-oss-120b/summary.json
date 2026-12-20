@@ -1,0 +1,79 @@
+{
+  "meta": {
+    "model": "groq:openai/gpt-oss-120b",
+    "n_questions": 10,
+    "variants": [
+      "baseline",
+      "context",
+      "fewshot",
+      "selfcorrect"
+    ],
+    "timestamp": "20261215-183654"
+  },
+  "summary": {
+    "baseline": {
+      "n": 10,
+      "correct": 10,
+      "accuracy": 1.0,
+      "by_difficulty": {
+        "easy": [
+          10,
+          10
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 0.5793,
+      "input_tokens": 6524,
+      "output_tokens": 936,
+      "failures": {}
+    },
+    "context": {
+      "n": 10,
+      "correct": 10,
+      "accuracy": 1.0,
+      "by_difficulty": {
+        "easy": [
+          10,
+          10
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 6.771299999999999,
+      "input_tokens": 12624,
+      "output_tokens": 776,
+      "failures": {}
+    },
+    "fewshot": {
+      "n": 10,
+      "correct": 10,
+      "accuracy": 1.0,
+      "by_difficulty": {
+        "easy": [
+          10,
+          10
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 7.260900000000001,
+      "input_tokens": 17644,
+      "output_tokens": 745,
+      "failures": {}
+    },
+    "selfcorrect": {
+      "n": 10,
+      "correct": 10,
+      "accuracy": 1.0,
+      "by_difficulty": {
+        "easy": [
+          10,
+          10
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 8.4164,
+      "input_tokens": 17644,
+      "output_tokens": 731,
+      "failures": {}
+    }
+  }
+}

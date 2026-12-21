@@ -18,6 +18,7 @@ good the answers are, where they fail, and what fixes them.
 | `t2s/sqlutil.py` | SQL extraction, a read-only guard, timeouts and row limits. The connection is also opened read-only |
 | `t2s/evaluate.py` | Execution-accuracy scoring, failure categories, reports |
 | `eval/questions.jsonl` | 60 gold questions (18 easy, 22 medium, 20 hard) with gold SQL |
+| `app.py` | Web interface: ask questions, compare models, look through mistakes |
 | `t2s/llm.py` | Providers: Anthropic (Claude), Groq (free tier), and an `oracle` that proves the harness itself is correct |
 
 ## Architecture
@@ -44,7 +45,7 @@ cp .env.example .env            # add ANTHROPIC_API_KEY and/or GROQ_API_KEY
 
 python -m t2s init-db           # build the synthetic warehouse (under a second)
 python -m t2s check-gold        # validate the 60 gold queries
-python -m pytest -q             # 40 tests, no API key needed
+python -m pytest -q             # 46 tests, no API key needed
 
 python -m t2s ask "Which 5 suppliers generated the most net revenue?" --provider anthropic
 python -m t2s eval --provider oracle                     # sanity check: must score 100%
@@ -52,6 +53,20 @@ python -m t2s eval --provider anthropic --limit 10       # cheap smoke test
 python -m t2s eval --provider anthropic                  # full run: 4 variants x 60 questions
 python -m t2s eval --provider groq --sleep 2             # free tier, rate-limited
 ```
+
+### Web interface
+
+```bash
+python -m streamlit run app.py
+```
+
+It opens at http://localhost:8501 with two tabs:
+
+- **Ask**: type a question and see the SQL, the result and a chart. If the question is one of the 60 in the
+  answer key, the result is checked against it; otherwise it is marked as unchecked.
+- **Results**: accuracy per model and prompt, and each wrong answer next to the correct query. No API key needed.
+
+### Evaluation output
 
 Each eval writes `results/<timestamp>_<model>/` with `summary.md`, `summary.json` and `details.jsonl`
 (every question, the predicted SQL and why it failed).
@@ -137,7 +152,6 @@ self-correction fixes `execution_error` but not `wrong_result`, and which hard q
 
 ## Ideas to extend it
 
-- A Streamlit page: type a question, see the SQL, the result and a chart.
 - Schema linking for larger databases (retrieve only the relevant tables before prompting).
 - Ask a clarifying question when the request is ambiguous, and measure it.
 - Compare several models on the same table, or add a cost-per-correct-answer column.

@@ -9,6 +9,13 @@ import os
 import time
 from dataclasses import dataclass
 
+# Room for the SQL plus any reasoning the model does first. Models that think before answering
+# (e.g. Claude Haiku 5.5, gpt-oss) spend output tokens on that, and 1024 could cut the SQL off.
+# You only pay for tokens actually generated, so a generous cap costs nothing extra.
+def max_tokens() -> int:
+    """Read at call time, so T2S_MAX_TOKENS in .env (loaded by the CLI) takes effect."""
+    return int(os.getenv("T2S_MAX_TOKENS", "4096"))
+
 
 @dataclass
 class LLMResponse:
@@ -16,6 +23,7 @@ class LLMResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     latency_s: float = 0.0
+    truncated: bool = False  # the reply hit the output-token cap
 
 
 class LLM:
@@ -31,30 +39,19 @@ class AnthropicLLM(LLM):
     def __init__(self, model: str | None = None):
         import anthropic
 
-        self._anthropic = anthropic
         self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")
         self.client = anthropic.Anthropic()
         self.name = f"anthropic:{self.model}"
-        self._send_temperature = True
 
     def complete(self, system: str, messages: list[dict]) -> LLMResponse:
-        kwargs = dict(model=self.model, max_tokens=1024, system=system, messages=messages)
+        # No temperature: current Claude models don't take sampling parameters, and recent SDKs
+        # reject the argument outright. Runs are still comparable: same prompts, same model id.
         t0 = time.perf_counter()
-        if self._send_temperature:
-            kwargs["temperature"] = 0  # reproducible evals
-        try:
-            resp = self.client.messages.create(**kwargs)
-        except self._anthropic.BadRequestError as exc:
-            # Some models reject sampling parameters; retry once without them.
-            if "temperature" in str(exc).lower() and self._send_temperature:
-                self._send_temperature = False
-                kwargs.pop("temperature", None)
-                resp = self.client.messages.create(**kwargs)
-            else:
-                raise
+        resp = self.client.messages.create(model=self.model, max_tokens=max_tokens(), system=system,
+                                           messages=messages)
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
         return LLMResponse(text, resp.usage.input_tokens, resp.usage.output_tokens,
-                           time.perf_counter() - t0)
+                           time.perf_counter() - t0, truncated=resp.stop_reason == "max_tokens")
 
 
 class GroqLLM(LLM):
@@ -73,11 +70,11 @@ class GroqLLM(LLM):
             model=self.model,
             messages=[{"role": "system", "content": system}, *messages],
             temperature=0,
-            max_tokens=1024,
+            max_tokens=max_tokens(),
         )
-        usage = resp.usage
-        return LLMResponse(resp.choices[0].message.content or "", usage.prompt_tokens,
-                           usage.completion_tokens, time.perf_counter() - t0)
+        usage, choice = resp.usage, resp.choices[0]
+        return LLMResponse(choice.message.content or "", usage.prompt_tokens, usage.completion_tokens,
+                           time.perf_counter() - t0, truncated=choice.finish_reason == "length")
 
 
 class OracleLLM(LLM):

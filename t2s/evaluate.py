@@ -84,8 +84,36 @@ def judge(con, q: Question, sql: str | None, gold_rows) -> tuple[str, str | None
     return "wrong_result", None
 
 
+class EvalAborted(RuntimeError):
+    """The run stopped early (usually an API limit). `records` holds everything scored so far."""
+
+    def __init__(self, message: str, records: list[dict]):
+        super().__init__(message)
+        self.records = records
+
+
+def load_records(path: str | Path) -> list[dict]:
+    path = Path(path)
+    if not path.exists():
+        return []
+    with path.open() as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def _redact(exc: Exception) -> str:
+    """Short API error text without the account's organization id: result files get published."""
+    return re.sub(r"\borg[_-][A-Za-z0-9]+", "org_REDACTED", str(exc))[:300]
+
+
 def run_eval(llm: LLM, con, questions: list[Question], variant_names: list[str],
-             pctx: PromptContext, sleep_s: float = 0.0, log=sys.stderr) -> list[dict]:
+             pctx: PromptContext, sleep_s: float = 0.0, log=sys.stderr,
+             done: set[tuple[str, str]] | None = None, on_record=None) -> list[dict]:
+    """Score every (variant, question) pair not already in `done`.
+
+    `on_record(rec)` is called as soon as each result exists, so a caller can save progress.
+    Raises EvalAborted (carrying the partial records) after 5 consecutive API failures.
+    """
+    done = done or set()
     gold_cache = {q.id: run_query(con, q.gold_sql)[1] for q in questions}
     records: list[dict] = []
     consecutive_api_failures = 0
@@ -93,6 +121,8 @@ def run_eval(llm: LLM, con, questions: list[Question], variant_names: list[str],
     for vname in variant_names:
         variant = VARIANTS[vname]
         for i, q in enumerate(questions, start=1):
+            if (vname, q.id) in done:
+                continue
             rec = {"id": q.id, "difficulty": q.difficulty, "variant": vname, "question": q.question,
                    "gold_sql": q.gold_sql}
             try:
@@ -100,19 +130,27 @@ def run_eval(llm: LLM, con, questions: list[Question], variant_names: list[str],
                 consecutive_api_failures = 0
             except Exception as exc:  # API errors: record and keep going, but stop on a dead key
                 consecutive_api_failures += 1
-                rec.update(predicted_sql=None, status="generation_error", error=str(exc)[:300],
+                rec.update(predicted_sql=None, status="generation_error", error=_redact(exc), truncated=False,
                            attempts=0, latency_s=0.0, input_tokens=0, output_tokens=0, correct=False)
                 records.append(rec)
+                if on_record:
+                    on_record(rec)
                 if consecutive_api_failures >= 5:
-                    raise RuntimeError(
-                        f"5 consecutive API failures - check your key/model. Last error: {exc}") from exc
+                    raise EvalAborted(
+                        f"5 consecutive API failures - check your key, model or rate limit. "
+                        f"Last error: {_redact(exc)}", records) from exc
                 continue
             status, error = judge(con, q, gen.sql, gold_cache[q.id])
+            if status == "no_sql" and gen.truncated:
+                status, error = "truncated", "reply hit the output-token cap (raise T2S_MAX_TOKENS)"
             rec.update(predicted_sql=gen.sql, status=status, error=error or gen.last_error,
+                       truncated=gen.truncated,
                        attempts=gen.attempts, latency_s=round(gen.latency_s, 3),
                        input_tokens=gen.input_tokens, output_tokens=gen.output_tokens,
                        correct=status == "correct")
             records.append(rec)
+            if on_record:
+                on_record(rec)
             if log:
                 print(f"[{vname}] {i}/{len(questions)} {q.id} {q.difficulty:<6} {status}", file=log)
             if sleep_s:
@@ -122,9 +160,13 @@ def run_eval(llm: LLM, con, questions: list[Question], variant_names: list[str],
 
 # --------------------------------------------------------------------------- reporting
 def summarize(records: list[dict]) -> dict[str, dict]:
+    """Per-variant scores. Accuracy counts only questions the model actually answered:
+    a `generation_error` (rate limit, network, bad key) says nothing about the model, so it is
+    reported separately as `api_errors` instead of as a wrong answer."""
     out: dict[str, dict] = {}
     for vname in dict.fromkeys(r["variant"] for r in records):
-        rs = [r for r in records if r["variant"] == vname]
+        all_rs = [r for r in records if r["variant"] == vname]
+        rs = [r for r in all_rs if r["status"] != "generation_error"]
         n = len(rs)
         by_diff = {}
         for d in DIFFICULTIES:
@@ -133,6 +175,7 @@ def summarize(records: list[dict]) -> dict[str, dict]:
                 by_diff[d] = (sum(r["correct"] for r in ds), len(ds))
         out[vname] = {
             "n": n,
+            "api_errors": len(all_rs) - n,
             "correct": sum(r["correct"] for r in rs),
             "accuracy": sum(r["correct"] for r in rs) / n if n else 0.0,
             "by_difficulty": by_diff,
@@ -151,24 +194,39 @@ def _pct(c: int, n: int) -> str:
 
 def format_summary(summary: dict[str, dict], meta: dict | None = None) -> str:
     lines = []
+    meta = meta or {}
+    total = meta.get("n_questions")
     if meta:
-        lines += [f"**Model:** {meta.get('model', '?')}  |  **Questions:** {meta.get('n_questions', '?')}  |  "
+        lines += [f"**Model:** {meta.get('model', '?')}  |  **Questions:** {total or '?'}  |  "
                   f"**Run:** {meta.get('timestamp', '')}", ""]
-    header = ["Variant", "Execution accuracy", "Easy", "Medium", "Hard", "Avg attempts", "Avg latency (s)",
-              "Input tokens", "Output tokens"]
+    header = ["Variant", "Answered", "Execution accuracy", "Easy", "Medium", "Hard", "Avg attempts",
+              "Avg latency (s)", "Input tokens", "Output tokens"]
     lines.append("| " + " | ".join(header) + " |")
     lines.append("|" + "|".join("---" for _ in header) + "|")
-    for vname, s in summary.items():
-        row = [vname, _pct(s["correct"], s["n"])]
+    partial = False
+    for vname in list(summary) + [v for v in meta.get("variants", []) if v not in summary]:
+        s = summary.get(vname)
+        if s is None:  # variant not reached yet in a stopped run
+            partial = True
+            lines.append("| " + " | ".join([vname, f"0/{total}" if total else "0"] + ["-"] * 8) + " |")
+            continue
+        if total and s["n"] < total:
+            partial = True
+        row = [vname, f"{s['n']}/{total}" if total else str(s["n"]), _pct(s["correct"], s["n"])]
         for d in DIFFICULTIES:
             c, n = s["by_difficulty"].get(d, (0, 0))
             row.append(_pct(c, n))
         row += [f"{s['avg_attempts']:.2f}", f"{s['avg_latency_s']:.2f}", f"{s['input_tokens']:,}",
                 f"{s['output_tokens']:,}"]
         lines.append("| " + " | ".join(row) + " |")
+    if partial:
+        lines += ["", "**Partial run:** accuracy is over answered questions only, and later questions are "
+                      "harder, so these numbers will move. Finish it with `--resume`."]
     lines += ["", "### Failure breakdown", ""]
     for vname, s in summary.items():
         parts = ", ".join(f"{k}: {v}" for k, v in sorted(s["failures"].items())) or "none"
+        if s["api_errors"]:
+            parts += f" (plus {s['api_errors']} not answered: API error, retried on --resume)"
         lines.append(f"- **{vname}** - {parts}")
     return "\n".join(lines)
 

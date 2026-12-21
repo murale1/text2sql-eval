@@ -16,6 +16,7 @@ class Generation:
     output_tokens: int
     latency_s: float
     last_error: str | None = None
+    truncated: bool = False  # the final reply hit the output-token cap
 
 
 def generate(llm: LLM, con, question: str, variant: Variant, pctx: PromptContext) -> Generation:
@@ -36,11 +37,14 @@ def generate(llm: LLM, con, question: str, variant: Variant, pctx: PromptContext
         tokens_in += resp.input_tokens
         tokens_out += resp.output_tokens
         latency += resp.latency_s
-        sql = extract_sql(resp.text)
+        # A reply cut off at the token cap is not trusted, even if it starts like a query.
+        sql = None if resp.truncated else extract_sql(resp.text)
 
         if variant.max_retries == 0:
             break
-        if sql is None:
+        if resp.truncated:
+            error = "Your reply was cut off before it finished. Reply with only the SQL, keeping it short."
+        elif sql is None:
             error = "No SQL query was found in your reply."
         else:
             try:
@@ -56,4 +60,4 @@ def generate(llm: LLM, con, question: str, variant: Variant, pctx: PromptContext
             {"role": "user", "content": correction_message(error)},
         ]
 
-    return Generation(sql, attempts, tokens_in, tokens_out, latency, error)
+    return Generation(sql, attempts, tokens_in, tokens_out, latency, error, truncated=resp.truncated)

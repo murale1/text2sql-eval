@@ -1,0 +1,179 @@
+{
+  "meta": {
+    "model": "groq:qwen/qwen3.8-27b",
+    "n_questions": 60,
+    "variants": [
+      "baseline",
+      "context",
+      "fewshot",
+      "selfcorrect"
+    ],
+    "timestamp": "20261220-172738",
+    "question_ids": [
+      "q01",
+      "q02",
+      "q03",
+      "q04",
+      "q05",
+      "q06",
+      "q07",
+      "q08",
+      "q09",
+      "q10",
+      "q11",
+      "q12",
+      "q13",
+      "q14",
+      "q15",
+      "q16",
+      "q17",
+      "q18",
+      "q19",
+      "q20",
+      "q21",
+      "q22",
+      "q23",
+      "q24",
+      "q25",
+      "q26",
+      "q27",
+      "q28",
+      "q29",
+      "q30",
+      "q31",
+      "q32",
+      "q33",
+      "q34",
+      "q35",
+      "q36",
+      "q37",
+      "q38",
+      "q39",
+      "q40",
+      "q41",
+      "q42",
+      "q43",
+      "q44",
+      "q45",
+      "q46",
+      "q47",
+      "q48",
+      "q49",
+      "q50",
+      "q51",
+      "q52",
+      "q53",
+      "q54",
+      "q55",
+      "q56",
+      "q57",
+      "q58",
+      "q59",
+      "q60"
+    ]
+  },
+  "summary": {
+    "baseline": {
+      "n": 60,
+      "api_errors": 0,
+      "correct": 34,
+      "accuracy": 0.5666666666666667,
+      "by_difficulty": {
+        "easy": [
+          16,
+          18
+        ],
+        "medium": [
+          13,
+          22
+        ],
+        "hard": [
+          5,
+          20
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 0.47645,
+      "input_tokens": 40109,
+      "output_tokens": 4554,
+      "failures": {
+        "wrong_result": 26
+      }
+    },
+    "context": {
+      "n": 60,
+      "api_errors": 0,
+      "correct": 58,
+      "accuracy": 0.9666666666666667,
+      "by_difficulty": {
+        "easy": [
+          18,
+          18
+        ],
+        "medium": [
+          22,
+          22
+        ],
+        "hard": [
+          18,
+          20
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 0.7186,
+      "input_tokens": 79589,
+      "output_tokens": 4860,
+      "failures": {
+        "wrong_result": 2
+      }
+    },
+    "fewshot": {
+      "n": 60,
+      "api_errors": 0,
+      "correct": 59,
+      "accuracy": 0.9833333333333333,
+      "by_difficulty": {
+        "easy": [
+          18,
+          18
+        ],
+        "medium": [
+          22,
+          22
+        ],
+        "hard": [
+          19,
+          20
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 4.177566666666666,
+      "input_tokens": 111569,
+      "output_tokens": 4175,
+      "failures": {
+        "wrong_result": 1
+      }
+    },
+    "selfcorrect": {
+      "n": 20,
+      "api_errors": 5,
+      "correct": 20,
+      "accuracy": 1.0,
+      "by_difficulty": {
+        "easy": [
+          18,
+          18
+        ],
+        "medium": [
+          2,
+          2
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 2.67815,
+      "input_tokens": 37060,
+      "output_tokens": 584,
+      "failures": {}
+    }
+  }
+}

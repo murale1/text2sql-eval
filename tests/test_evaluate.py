@@ -82,3 +82,73 @@ def test_prompt_variants_are_cumulative(pctx):
     assert "Business definitions" in build_system(VARIANTS["context"], pctx)
     assert "Business definitions" not in build_system(VARIANTS["baseline"], pctx)
     assert "Worked examples" not in build_system(VARIANTS["context"], pctx)
+
+
+class CutOffLLM(OracleLLM):
+    """Gives a reply that hit the token cap for the first `cut` calls, then the gold SQL."""
+
+    name = "cutoff"
+
+    def __init__(self, gold, cut):
+        super().__init__(gold)
+        self.cut = cut
+
+    def complete(self, system, messages):
+        from t2s.llm import LLMResponse
+
+        if self.cut > 0:
+            self.cut -= 1
+            return LLMResponse("SELECT COUNT(*) FROM cust", truncated=True)  # looks like SQL, but cut off
+        return super().complete(system, messages)
+
+
+def test_cut_off_reply_is_scored_as_truncated_not_as_wrong_sql(con, questions, pctx):
+    q = questions[0]
+    llm = CutOffLLM({q.question: q.gold_sql}, cut=99)
+    rec = run_eval(llm, con, [q], ["baseline"], pctx, log=None)[0]
+    assert rec["status"] == "truncated" and rec["truncated"] is True
+    assert rec["predicted_sql"] is None  # the partial query is never executed
+
+
+def test_self_correction_retries_after_a_cut_off_reply(con, questions, pctx):
+    q = questions[0]
+    llm = CutOffLLM({q.question: q.gold_sql}, cut=1)
+    gen = generate(llm, con, q.question, VARIANTS["selfcorrect"], pctx)
+    assert gen.attempts == 2 and gen.sql == q.gold_sql and not gen.truncated
+
+
+def test_max_tokens_is_read_at_call_time(monkeypatch):
+    from t2s.llm import max_tokens
+
+    monkeypatch.delenv("T2S_MAX_TOKENS", raising=False)
+    assert max_tokens() == 4096
+    monkeypatch.setenv("T2S_MAX_TOKENS", "8000")
+    assert max_tokens() == 8000
+
+
+def test_api_errors_are_not_counted_as_wrong_answers():
+    from t2s.evaluate import format_summary
+
+    def rec(i, status):
+        return {"id": f"q{i}", "difficulty": "hard", "variant": "context", "status": status,
+                "correct": status == "correct", "attempts": 0 if status == "generation_error" else 1,
+                "latency_s": 0.1, "input_tokens": 10, "output_tokens": 5}
+
+    records = [rec(1, "correct"), rec(2, "correct"), rec(3, "wrong_result"),
+               rec(4, "generation_error"), rec(5, "generation_error")]
+    s = summarize(records)["context"]
+    assert (s["correct"], s["n"], s["api_errors"]) == (2, 3, 2)
+    assert s["by_difficulty"]["hard"] == (2, 3)
+    assert s["failures"] == {"wrong_result": 1}
+
+    text = format_summary(summarize(records), {"n_questions": 5, "variants": ["context", "fewshot"]})
+    assert "66.7% (2/3)" in text and "| 3/5 |" in text
+    assert "| fewshot | 0/5 |" in text and "Partial run" in text
+    assert "2 not answered" in text
+
+
+def test_organization_id_is_not_saved_with_api_errors():
+    from t2s.evaluate import _redact
+
+    text = _redact(RuntimeError("429 in organization `org_01abcXYZ789` on requests per day"))
+    assert "01abcXYZ789" not in text and "requests per day" in text

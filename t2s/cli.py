@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .data import build_database
-from .evaluate import check_gold, format_summary, load_questions, run_eval, write_report
+from .evaluate import (EvalAborted, check_gold, format_summary, load_questions, load_records,
+                       run_eval, write_report)
 from .generate import generate
 from .llm import make_llm
 from .prompts import VARIANTS, PromptContext
@@ -61,27 +63,78 @@ def cmd_ask(args) -> None:
 def cmd_eval(args) -> None:
     _need_db(args.db)
     questions = load_questions(args.questions)
-    if args.difficulty:
-        questions = [q for q in questions if q.difficulty == args.difficulty]
-    if args.ids:
-        questions = [q for q in questions if q.id in set(args.ids)]
-    if args.limit:
-        questions = questions[: args.limit]
+    prior: list[dict] = []
+    meta: dict = {}
+    if args.resume:
+        outdir = Path(args.resume)
+        meta_path = outdir / "run.json"
+        if not meta_path.exists():
+            sys.exit(f"No run.json in {outdir}. Only runs started by this version can be resumed.")
+        meta = json.loads(meta_path.read_text())
+        wanted = set(meta["question_ids"])
+        questions = [q for q in questions if q.id in wanted]
+        variants = meta["variants"]
+        # API failures are not answers: drop them so they are retried.
+        prior = [r for r in load_records(outdir / "details.jsonl") if r["status"] != "generation_error"]
+    else:
+        if args.difficulty:
+            questions = [q for q in questions if q.difficulty == args.difficulty]
+        if args.ids:
+            questions = [q for q in questions if q.id in set(args.ids)]
+        if args.limit:
+            questions = questions[: args.limit]
+        variants = args.variants
+
     gold = {q.question: q.gold_sql for q in questions}
     llm = make_llm(args.provider, args.model, gold_by_question=gold)
+    if args.resume and llm.name != meta["model"]:
+        sys.exit(f"That run used {meta['model']}, but this command uses {llm.name}. "
+                 "Pass the same --provider and --model to resume it.")
+    if not args.resume:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        safe_model = llm.name.replace(":", "_").replace("/", "_")
+        outdir = Path(args.out) / f"{stamp}_{safe_model}"
+        outdir.mkdir(parents=True, exist_ok=True)
+        meta = {"model": llm.name, "n_questions": len(questions), "variants": variants,
+                "timestamp": stamp, "question_ids": [q.id for q in questions]}
+        (outdir / "run.json").write_text(json.dumps(meta, indent=2))
+
+    done = {(r["variant"], r["id"]) for r in prior}
+    total = len(variants) * len(questions)
+    if prior:
+        print(f"Resuming {outdir}: {len(done)}/{total} already scored, {total - len(done)} to go.",
+              file=sys.stderr)
+
     con = connect_readonly(args.db)
     pctx = PromptContext.from_connection(con)
+    details = outdir / "details.jsonl"
+    with details.open("w") as f:  # keep the prior answers, then append each new one as it lands
+        for r in prior:
+            f.write(json.dumps(r) + "\n")
+        f.flush()
 
-    records = run_eval(llm, con, questions, args.variants, pctx, sleep_s=args.sleep)
+        def save(rec: dict) -> None:
+            f.write(json.dumps(rec) + "\n")
+            f.flush()
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    safe_model = llm.name.replace(":", "_").replace("/", "_")
-    outdir = Path(args.out) / f"{stamp}_{safe_model}"
-    meta = {"model": llm.name, "n_questions": len(questions), "variants": args.variants,
-            "timestamp": stamp}
+        aborted = None
+        try:
+            new = run_eval(llm, con, questions, variants, pctx, sleep_s=args.sleep, done=done, on_record=save)
+        except EvalAborted as exc:
+            new, aborted = exc.records, exc
+
+    order = {q.id: i for i, q in enumerate(questions)}
+    records = sorted(prior + new, key=lambda r: (variants.index(r["variant"]), order[r["id"]]))
     summary = write_report(records, outdir, meta)
     print("\n" + format_summary(summary, meta))
     print(f"\nFull report: {outdir}/summary.md")
+    if aborted:
+        scored = sum(r["status"] != "generation_error" for r in records)
+        model_flag = f" --model {args.model}" if args.model else ""
+        sys.exit(f"\nStopped early after {scored}/{total} answers: {aborted}\n"
+                 f"The numbers above are partial. Continue later with:\n"
+                 f"  python -m t2s eval --provider {args.provider}{model_flag} --sleep {args.sleep:g} "
+                 f"--resume {outdir}")
 
 
 def cmd_check_gold(args) -> None:
@@ -127,6 +180,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--limit", type=int, help="only the first N questions (cheap smoke test)")
     s.add_argument("--sleep", type=float, default=0.0, help="seconds to wait between calls (rate limits)")
     s.add_argument("--out", default=str(ROOT / "results"))
+    s.add_argument("--resume", metavar="RUN_DIR",
+                   help="continue a stopped run (keeps its questions and variants, retries API failures)")
     s.set_defaults(func=cmd_eval)
 
     s = sub.add_parser("check-gold", help="validate the gold question set")

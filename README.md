@@ -31,7 +31,7 @@ question ──► prompt builder ──► LLM ──► extract SQL ──► 
                │  fewshot   = + 5 worked examples                     ▼
                │  selfcorrect = + DB errors fed back (≤2)     compare with gold result
                ▼                                                      │
-         (same LLM, same temperature 0)                      correct / wrong_result /
+         (same LLM and prompt rules)                         correct / wrong_result /
                                                              execution_error / guard_rejected
 ```
 
@@ -44,7 +44,7 @@ cp .env.example .env            # add ANTHROPIC_API_KEY and/or GROQ_API_KEY
 
 python -m t2s init-db           # build the synthetic warehouse (under a second)
 python -m t2s check-gold        # validate the 60 gold queries
-python -m pytest -q             # 33 tests, no API key needed
+python -m pytest -q             # 40 tests, no API key needed
 
 python -m t2s ask "Which 5 suppliers generated the most net revenue?" --provider anthropic
 python -m t2s eval --provider oracle                     # sanity check: must score 100%
@@ -55,6 +55,20 @@ python -m t2s eval --provider groq --sleep 2             # free tier, rate-limit
 
 Each eval writes `results/<timestamp>_<model>/` with `summary.md`, `summary.json` and `details.jsonl`
 (every question, the predicted SQL and why it failed).
+
+### Long runs and rate limits
+
+A full run is at least 240 model calls (4 variants x 60 questions), plus retries for `selfcorrect`. Free tiers
+often cap requests per day (Groq's `openai/gpt-oss-120b` allows 100), so a run may stop partway. Nothing is
+lost: every answer is appended to `details.jsonl` as soon as it is scored, and a partial report is written
+when the run stops. Pick it up later, even on another day, with:
+
+```bash
+python -m t2s eval --provider groq --sleep 2 --resume results/<run_dir>
+```
+
+`--resume` keeps the original questions and variants, skips everything already answered, retries calls that
+failed with an API error, and refuses to continue with a different model.
 
 ## How scoring works
 
@@ -69,6 +83,9 @@ Failures are categorised so you can see what kind of mistakes the model makes:
 - `execution_error`: the database rejected it (wrong column, bad function)
 - `guard_rejected`: not a single read-only SELECT
 - `no_sql`: the reply contained no query
+- `truncated`: the reply hit the output-token cap before the query was complete. Models that reason
+  before answering (Claude Haiku 5.5, gpt-oss) spend output tokens on that, so the cap defaults to 4096;
+  raise it with `T2S_MAX_TOKENS` if this shows up. A cut-off query is never executed
 - `generation_error`: the API call itself failed
 
 ## Why the questions are interesting
@@ -109,7 +126,8 @@ self-correction fixes `execution_error` but not `wrong_result`, and which hard q
 - **Defence in depth.** A regex guard rejects anything but one SELECT, and the DuckDB connection is read-only.
 - **The harness is tested.** An `oracle` provider that returns the gold SQL must score exactly 100% on every
   variant, and a deliberately wrong provider must score 0% with the right failure category.
-- **Temperature 0**, tokens and latency recorded per run, so runs are comparable.
+- **Comparable runs.** Same prompts and model id every time, with tokens and latency recorded per run. Groq runs
+  use temperature 0; current Claude models don't take sampling parameters, so expect small run-to-run variation there.
 
 ## Limitations
 

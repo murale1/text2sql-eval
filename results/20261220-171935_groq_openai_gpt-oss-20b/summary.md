@@ -7,7 +7,7 @@
 | baseline | 60/60 | 55.0% (33/60) | 88.9% (16/18) | 50.0% (11/22) | 30.0% (6/20) | 1.00 | 0.65 | 39,579 | 15,472 |
 | context | 60/60 | 90.0% (54/60) | 100.0% (18/18) | 90.9% (20/22) | 80.0% (16/20) | 1.00 | 0.79 | 76,179 | 17,798 |
 | fewshot | 60/60 | 95.0% (57/60) | 100.0% (18/18) | 90.9% (20/22) | 95.0% (19/20) | 1.00 | 0.62 | 106,299 | 17,435 |
-| selfcorrect | 20/60 | 100.0% (20/20) | 100.0% (18/18) | 100.0% (2/2) | - | 1.00 | 0.40 | 35,309 | 2,728 |
+| selfcorrect | 59/60 | 96.6% (57/59) | 100.0% (18/18) | 90.9% (20/22) | 100.0% (19/19) | 1.00 | 1.74 | 104,521 | 15,384 |
 
 **Partial run:** accuracy is over answered questions only, and later questions are harder, so these numbers will move. Finish it with `--resume`.
 
@@ -16,7 +16,7 @@
 - **baseline** - execution_error: 1, wrong_result: 26
 - **context** - execution_error: 1, wrong_result: 5
 - **fewshot** - wrong_result: 3
-- **selfcorrect** - none (plus 5 not answered: API error, retried on --resume)
+- **selfcorrect** - wrong_result: 2 (plus 1 not answered: API error, retried on --resume)
 
 ## Failed questions
 
@@ -101,15 +101,11 @@
 - `q51` [hard] How many customers have total net revenue above the average total net revenue per customer?  
   status: **wrong_result**
 
-### selfcorrect (5 failed)
+### selfcorrect (3 failed)
 
-- `q21` [medium] Who are the top 5 customers by net revenue across all years? Return customer name and net revenue, highest first.  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at
-- `q22` [medium] Which product category generated the most net revenue? Return the category and its net revenue.  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at
-- `q23` [medium] Which sales rep handled the most orders? Return the rep name and the number of orders.  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at
-- `q24` [medium] What is the average number of days between order date and ship date for delivered orders?  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at
-- `q25` [medium] How many orders were returned in each sales channel?  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at
+- `q29` [medium] In each quarter of 2025, how many distinct customers placed an order? Return the quarter number and the customer count.  
+  status: **wrong_result**
+- `q38` [medium] Which supplier country has the most active products? Return the country and the product count.  
+  status: **wrong_result**
+- `q60` [hard] Which customer segment had the highest average order value in 2025? Return the segment and the average order value.  
+  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.g

@@ -155,9 +155,9 @@
       }
     },
     "selfcorrect": {
-      "n": 20,
+      "n": 55,
       "api_errors": 5,
-      "correct": 20,
+      "correct": 55,
       "accuracy": 1.0,
       "by_difficulty": {
         "easy": [
@@ -165,14 +165,18 @@
           18
         ],
         "medium": [
-          2,
-          2
+          22,
+          22
+        ],
+        "hard": [
+          15,
+          15
         ]
       },
       "avg_attempts": 1.0,
-      "avg_latency_s": 2.67815,
-      "input_tokens": 37060,
-      "output_tokens": 584,
+      "avg_latency_s": 2.602218181818182,
+      "input_tokens": 102237,
+      "output_tokens": 3559,
       "failures": {}
     }
   }

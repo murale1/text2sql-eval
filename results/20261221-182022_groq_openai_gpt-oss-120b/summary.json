@@ -102,10 +102,10 @@
       }
     },
     "context": {
-      "n": 40,
-      "api_errors": 5,
-      "correct": 40,
-      "accuracy": 1.0,
+      "n": 60,
+      "api_errors": 0,
+      "correct": 59,
+      "accuracy": 0.9833333333333333,
       "by_difficulty": {
         "easy": [
           18,
@@ -114,12 +114,39 @@
         "medium": [
           22,
           22
+        ],
+        "hard": [
+          19,
+          20
         ]
       },
       "avg_attempts": 1.0,
-      "avg_latency_s": 0.48825,
-      "input_tokens": 50641,
-      "output_tokens": 5917,
+      "avg_latency_s": 0.8695833333333333,
+      "input_tokens": 76179,
+      "output_tokens": 13990,
+      "failures": {
+        "wrong_result": 1
+      }
+    },
+    "fewshot": {
+      "n": 19,
+      "api_errors": 5,
+      "correct": 19,
+      "accuracy": 1.0,
+      "by_difficulty": {
+        "easy": [
+          18,
+          18
+        ],
+        "medium": [
+          1,
+          1
+        ]
+      },
+      "avg_attempts": 1.0,
+      "avg_latency_s": 0.9982631578947367,
+      "input_tokens": 33540,
+      "output_tokens": 1460,
       "failures": {}
     }
   }

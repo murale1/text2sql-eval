@@ -117,19 +117,44 @@ know to get the right number, and they are spelled out only in the `context` var
 
 ## Results
 
-> A full 60-question run has not been done yet, so the table is still blank. A 10-question smoke test on
-> `groq:openai/gpt-oss-120b` (easy questions only) is in `results/`: every variant scored 10/10, which says
-> the pipeline works but doesn't separate the variants. Full results will be added here.
+Execution accuracy on all 60 questions, run on Groq in December 2026:
 
-| Variant | Execution accuracy | Easy | Medium | Hard | Avg attempts | Avg latency (s) |
-|---|---|---|---|---|---|---|
-| baseline | – | – | – | – | – | – |
-| context | – | – | – | – | – | – |
-| fewshot | – | – | – | – | – | – |
-| selfcorrect | – | – | – | – | – | – |
+| Model | baseline | context | fewshot | selfcorrect |
+|---|---|---|---|---|
+| gpt-oss-20b | 55.0% (33/60) | 90.0% (54/60) | 95.0% (57/60) | 96.7% (58/60) |
+| qwen3.8-27b | 56.7% (34/60) | 96.7% (58/60) | 98.3% (59/60) | 98.3% (59/60) |
+| gpt-oss-120b | 66.7% (40/60) | 98.3% (59/60) | 98.3% (59/60) | pending (6/60 answered) |
 
-Things worth writing about once you have numbers: which variant gives the biggest jump, whether
-self-correction fixes `execution_error` but not `wrong_result`, and which hard questions every variant still misses.
+| Hard questions only | baseline | context | fewshot | selfcorrect |
+|---|---|---|---|---|
+| gpt-oss-20b | 6/20 | 16/20 | 19/20 | 20/20 |
+| qwen3.8-27b | 5/20 | 18/20 | 19/20 | 19/20 |
+| gpt-oss-120b | 8/20 | 19/20 | 19/20 | pending |
+
+`gpt-oss-120b` still has part of its `selfcorrect` run to finish (free-tier daily limit). Every answer is in
+`results/`, and the web interface shows each miss next to the correct query.
+
+### What the results show
+
+- **Business definitions matter most.** Adding them (`context`) raised accuracy by 32 to 40 points on every model.
+  The three models failed the same 20 questions at `baseline`, and every one of those depends on how net revenue,
+  gross margin, order value or units sold is defined. Nearly all of those queries ran; the numbers were just wrong.
+- **Definitions beat model size.** `gpt-oss-20b` with definitions (90.0%) scored well above `gpt-oss-120b` without
+  them (66.7%).
+- **Worked examples added little:** 3 more correct answers on `gpt-oss-20b`, 1 on `qwen3.8-27b` and none on
+  `gpt-oss-120b`. With 60 questions, differences this small could be chance.
+- **Self-correction was rarely needed.** Across the two finished `selfcorrect` runs it was used once in 120 questions,
+  and it fixed that query. It only reacts to database errors, and by then almost every miss was a query that ran but
+  returned the wrong data.
+
+### What still goes wrong
+
+| Question | Model | Mistake |
+|---|---|---|
+| q29 | gpt-oss-20b | Worked out the quarter by hand and rounded up, so December landed in a "quarter 5" |
+| q38 | gpt-oss-20b | Asked for the top country, returned all six |
+| q58 | qwen3.8-27b | Grouped by customer, so it returned 173 rows of 1 instead of the count 173 |
+| q51 | both gpt-oss models | Counted customers with no revenue in the average; the answer key leaves them out. The question does not say which, so this is partly the benchmark's fault |
 
 ## Design decisions
 
@@ -147,7 +172,10 @@ self-correction fixes `execution_error` but not `wrong_result`, and which hard q
 ## Limitations
 
 - 60 questions on one schema is a small benchmark. Differences of a few points between variants are noise.
-- Questions are single-turn and unambiguous. Real users ask vague questions; handling ambiguity is a next step.
+- The size of the `context` gain depends on the question mix: at least a third of the questions need a business definition
+  that `baseline` never sees. A schema with fewer hidden rules would show a smaller jump.
+- Questions are single-turn and meant to be unambiguous (q51 is a known exception). Real users ask vague questions;
+  handling ambiguity is a next step.
 - Results depend on the model version. Record the model name (the report does) when you quote a number.
 
 ## Ideas to extend it

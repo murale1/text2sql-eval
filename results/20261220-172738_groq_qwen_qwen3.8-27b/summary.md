@@ -7,16 +7,14 @@
 | baseline | 60/60 | 56.7% (34/60) | 88.9% (16/18) | 59.1% (13/22) | 25.0% (5/20) | 1.00 | 0.48 | 40,109 | 4,554 |
 | context | 60/60 | 96.7% (58/60) | 100.0% (18/18) | 100.0% (22/22) | 90.0% (18/20) | 1.00 | 0.72 | 79,589 | 4,860 |
 | fewshot | 60/60 | 98.3% (59/60) | 100.0% (18/18) | 100.0% (22/22) | 95.0% (19/20) | 1.00 | 4.18 | 111,569 | 4,175 |
-| selfcorrect | 55/60 | 100.0% (55/55) | 100.0% (18/18) | 100.0% (22/22) | 100.0% (15/15) | 1.00 | 2.60 | 102,237 | 3,559 |
-
-**Partial run:** accuracy is over answered questions only, and later questions are harder, so these numbers will move. Finish it with `--resume`.
+| selfcorrect | 60/60 | 98.3% (59/60) | 100.0% (18/18) | 100.0% (22/22) | 95.0% (19/20) | 1.00 | 2.50 | 111,569 | 4,166 |
 
 ### Failure breakdown
 
 - **baseline** - wrong_result: 26
 - **context** - wrong_result: 2
 - **fewshot** - wrong_result: 1
-- **selfcorrect** - none (plus 5 not answered: API error, retried on --resume)
+- **selfcorrect** - wrong_result: 1
 
 ## Failed questions
 
@@ -87,15 +85,7 @@
 - `q58` [hard] How many customers placed orders in both 2024 and 2025?  
   status: **wrong_result**
 
-### selfcorrect (5 failed)
+### selfcorrect (1 failed)
 
-- `q56` [hard] Who are the top 3 customers in the South region by net revenue in 2025? Return the customer name and net revenue, highest first.  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.gro
-- `q57` [hard] What percentage of order line items had any discount? Round to 2 decimals.  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.gro
 - `q58` [hard] How many customers placed orders in both 2024 and 2025?  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.gro
-- `q59` [hard] How many products had lower net revenue in 2025 than in 2024, considering only products with revenue in both years?  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.gro
-- `q60` [hard] Which customer segment had the highest average order value in 2025? Return the segment and the average order value.  
-  status: **generation_error** - Error code: 429 - {'error': {'message': 'Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_REDACTED` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.gro
+  status: **wrong_result**

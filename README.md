@@ -8,6 +8,8 @@ questions and see which prompt techniques actually move accuracy.
 The point of the project is the measurement. Anyone can wire an LLM to a database; this repo shows how
 good the answers are, where they fail, and what fixes them.
 
+![The Ask tab: a question, a check against the answer key, and a bar chart of the result](docs/ask.png)
+
 ## What is in the box
 
 | Piece | What it does |
@@ -118,6 +120,8 @@ know to get the right number, and they are spelled out only in the `context` var
 ## Results
 
 Execution accuracy on all 60 questions, run on Groq in December 2026:
+
+![Accuracy per prompt variant for three models; every model jumps once business definitions are added](docs/results.png)
 
 | Model | baseline | context | fewshot | selfcorrect |
 |---|---|---|---|---|

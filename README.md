@@ -123,16 +123,15 @@ Execution accuracy on all 60 questions, run on Groq in December 2026:
 |---|---|---|---|---|
 | gpt-oss-20b | 55.0% (33/60) | 90.0% (54/60) | 95.0% (57/60) | 96.7% (58/60) |
 | qwen3.8-27b | 56.7% (34/60) | 96.7% (58/60) | 98.3% (59/60) | 98.3% (59/60) |
-| gpt-oss-120b | 66.7% (40/60) | 98.3% (59/60) | 98.3% (59/60) | pending (6/60 answered) |
+| gpt-oss-120b | 66.7% (40/60) | 98.3% (59/60) | 98.3% (59/60) | 98.3% (59/60) |
 
 | Hard questions only | baseline | context | fewshot | selfcorrect |
 |---|---|---|---|---|
 | gpt-oss-20b | 6/20 | 16/20 | 19/20 | 20/20 |
 | qwen3.8-27b | 5/20 | 18/20 | 19/20 | 19/20 |
-| gpt-oss-120b | 8/20 | 19/20 | 19/20 | pending |
+| gpt-oss-120b | 8/20 | 19/20 | 19/20 | 19/20 |
 
-`gpt-oss-120b` still has part of its `selfcorrect` run to finish (free-tier daily limit). Every answer is in
-`results/`, and the web interface shows each miss next to the correct query.
+All 720 answers are in `results/`, and the web interface shows each miss next to the correct query.
 
 ### What the results show
 
@@ -143,7 +142,7 @@ Execution accuracy on all 60 questions, run on Groq in December 2026:
   them (66.7%).
 - **Worked examples added little:** 3 more correct answers on `gpt-oss-20b`, 1 on `qwen3.8-27b` and none on
   `gpt-oss-120b`. With 60 questions, differences this small could be chance.
-- **Self-correction was rarely needed.** Across the two finished `selfcorrect` runs it was used once in 120 questions,
+- **Self-correction was rarely needed.** Across the three `selfcorrect` runs it was used once in 180 questions,
   and it fixed that query. It only reacts to database errors, and by then almost every miss was a query that ran but
   returned the wrong data.
 

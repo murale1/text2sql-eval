@@ -156,21 +156,31 @@
       }
     },
     "selfcorrect": {
-      "n": 6,
-      "api_errors": 5,
-      "correct": 6,
-      "accuracy": 1.0,
+      "n": 60,
+      "api_errors": 0,
+      "correct": 59,
+      "accuracy": 0.9833333333333333,
       "by_difficulty": {
         "easy": [
-          6,
-          6
+          18,
+          18
+        ],
+        "medium": [
+          22,
+          22
+        ],
+        "hard": [
+          19,
+          20
         ]
       },
       "avg_attempts": 1.0,
-      "avg_latency_s": 1.3698333333333335,
-      "input_tokens": 10583,
-      "output_tokens": 412,
-      "failures": {}
+      "avg_latency_s": 4.454933333333333,
+      "input_tokens": 106299,
+      "output_tokens": 12661,
+      "failures": {
+        "wrong_result": 1
+      }
     }
   }
 }
